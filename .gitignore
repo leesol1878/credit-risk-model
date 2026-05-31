@@ -1,0 +1,43 @@
+# Data files (never commit these!)
+data/
+*.csv
+*.parquet
+*.feather
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyc
+
+# MLflow tracking
+mlruns/
+mlflow.db
+
+# Model files (too large for git)
+*.pkl
+*.joblib
+*.sav
+*.h5
+*.pb
+
+# Environment variables
+.env
+.env.local
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
