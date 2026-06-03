@@ -47,7 +47,7 @@ class CustomerAggregateFeatures(BaseEstimator, TransformerMixin):
 
 
 class TimeFeatureExtractor(BaseEstimator, TransformerMixin):
-    """Extract time-based features."""
+    """Extract time-based features with timezone handling."""
     
     def __init__(self, datetime_col='TransactionStartTime'):
         self.datetime_col = datetime_col
@@ -58,8 +58,14 @@ class TimeFeatureExtractor(BaseEstimator, TransformerMixin):
     def transform(self, X, y=None):
         df = X.copy()
         
-        df[self.datetime_col] = pd.to_datetime(df[self.datetime_col])
+        # Convert to datetime
+        df[self.datetime_col] = pd.to_datetime(df[self.datetime_col], utc=True)
         
+        # Remove timezone info to make it timezone-naive (fixes subtraction error)
+        if df[self.datetime_col].dt.tz is not None:
+            df[self.datetime_col] = df[self.datetime_col].dt.tz_localize(None)
+        
+        # Extract features
         df['hour'] = df[self.datetime_col].dt.hour
         df['day_of_month'] = df[self.datetime_col].dt.day
         df['month'] = df[self.datetime_col].dt.month
@@ -90,7 +96,7 @@ class AmountFeatureEngineer(BaseEstimator, TransformerMixin):
 
 
 class RFMFeatureCreator(BaseEstimator, TransformerMixin):
-    """Create RFM features."""
+    """Create RFM features with timezone handling."""
     
     def __init__(self, reference_date=None):
         self.reference_date = reference_date
@@ -101,14 +107,25 @@ class RFMFeatureCreator(BaseEstimator, TransformerMixin):
     def transform(self, X, y=None):
         df = X.copy()
         
+        # Convert to datetime with timezone handling
+        if 'TransactionStartTime' in df.columns:
+            df['TransactionStartTime'] = pd.to_datetime(df['TransactionStartTime'], utc=True)
+            
+            # Remove timezone info to make it timezone-naive
+            if df['TransactionStartTime'].dt.tz is not None:
+                df['TransactionStartTime'] = df['TransactionStartTime'].dt.tz_localize(None)
+        
         if self.reference_date is None:
             if 'TransactionStartTime' in df.columns:
-                self.reference_date = pd.to_datetime(df['TransactionStartTime']).max()
+                self.reference_date = df['TransactionStartTime'].max()
             else:
                 self.reference_date = pd.Timestamp.now()
         
+        # Ensure reference_date is timezone-naive
+        if hasattr(self.reference_date, 'tz') and self.reference_date.tz is not None:
+            self.reference_date = self.reference_date.tz_localize(None)
+        
         if 'TransactionStartTime' in df.columns:
-            df['TransactionStartTime'] = pd.to_datetime(df['TransactionStartTime'])
             last_transaction = df.groupby('CustomerId')['TransactionStartTime'].max()
             df['last_transaction_date'] = df['CustomerId'].map(last_transaction)
             df['recency_days'] = (self.reference_date - df['last_transaction_date']).dt.days
@@ -276,6 +293,6 @@ if __name__ == "__main__":
     print("\n" + "=" * 60)
     print(" PIPELINE TEST SUCCESSFUL!")
     print("=" * 60)
-    print(f"\nFinal feature count: {processed_df.shape[1]}")
+    print(f"\n Final feature count: {processed_df.shape[1]}")
     print("\n First 5 rows of processed data:")
     print(processed_df.head())
